@@ -30,10 +30,17 @@ public enum LayoutApplier {
         return (internalOrigin, externalOrigin)
     }
 
-    /// True when both displays already sit at the profile's origins
-    /// (external at (0,0) = main, internal at the profile origin).
+    /// True when both displays already sit at the profile's origins.
     /// Lets callers skip a redundant reconfiguration (which always
     /// flickers: system fade + monitor resync).
+    /// Pure helper so the comparison is unit-testable without live displays.
+    public static func originsMatch(internal io: CGPoint, external eo: CGPoint, profile: DisplayProfile) -> Bool {
+        let wantExternal = profile.effectiveExternalOrigin
+        return Int(eo.x) == wantExternal.x && Int(eo.y) == wantExternal.y
+            && Int(io.x) == profile.internalOrigin.x
+            && Int(io.y) == profile.internalOrigin.y
+    }
+
     public static func matches(_ profile: DisplayProfile) -> Bool {
         let displays = activeDisplays()
         guard let internalDisplay = displays.first(where: { $0.isBuiltin }),
@@ -42,9 +49,7 @@ public enum LayoutApplier {
         }
         let io = internalDisplay.bounds.origin
         let eo = externalDisplay.bounds.origin
-        return Int(eo.x) == 0 && Int(eo.y) == 0
-            && Int(io.x) == profile.internalOrigin.x
-            && Int(io.y) == profile.internalOrigin.y
+        return originsMatch(internal: io, external: eo, profile: profile)
     }
 
     @discardableResult
@@ -56,8 +61,9 @@ public enum LayoutApplier {
         }
         var config: CGDisplayConfigRef?
         guard CGBeginDisplayConfiguration(&config) == .success else { return false }
-        // External at (0,0) -> becomes main display.
-        var ok = CGConfigureDisplayOrigin(config, externalDisplay.id, 0, 0) == .success
+        let wantExternal = profile.effectiveExternalOrigin
+        var ok = CGConfigureDisplayOrigin(config, externalDisplay.id,
+            Int32(wantExternal.x), Int32(wantExternal.y)) == .success
         ok = ok && (CGConfigureDisplayOrigin(
             config, internalDisplay.id,
             Int32(profile.internalOrigin.x), Int32(profile.internalOrigin.y)) == .success)

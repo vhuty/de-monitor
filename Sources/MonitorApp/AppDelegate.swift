@@ -185,12 +185,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {    private var status
 
     private func snapshotCurrent(signal: PortSignal, key: String) {
         let origins = LayoutApplier.currentOrigins()
-        guard let origin = origins.internalOrigin, origins.external != nil else {
+        guard let origin = origins.internalOrigin, let externalOrigin = origins.external else {
             NSLog("de-monitor: snapshot skipped (need 2 active displays)")
             return
         }
         var setups = ProfileStore.load()
-        let profile = DisplayProfile(internalOrigin: origin)
+        let profile = DisplayProfile(internalOrigin: origin, externalOrigin: externalOrigin)
         if setups[key] == profile {
             NSLog("de-monitor: snapshot for %@ unchanged, skipping write", key)
             return
@@ -201,7 +201,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {    private var status
         setups[key] = profile
         do {
             try ProfileStore.save(setups)
-            NSLog("de-monitor: snapshot saved for %@: internal (%d,%d)", key, Int(origin.x), Int(origin.y))
+            NSLog("de-monitor: snapshot saved for %@: internal (%d,%d) external (%d,%d)", key,
+                  Int(origin.x), Int(origin.y), Int(externalOrigin.x), Int(externalOrigin.y))
             if isNewPort {
                 let display = signal.productName ?? "external display"
                 notify(title: "De monitor",
