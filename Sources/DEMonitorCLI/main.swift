@@ -41,7 +41,8 @@ case "--status":
     } else {
         for key in setups.keys.sorted() {
             let p = setups[key]!
-            print("\(key): internal (\(p.internalOrigin.x),\(p.internalOrigin.y))")
+            let e = p.effectiveExternalOrigin
+            print("\(key): internal (\(p.internalOrigin.x),\(p.internalOrigin.y)) external (\(e.x),\(e.y))")
         }
     }
 
@@ -68,10 +69,14 @@ case "--apply":
         exit(1)
     }
     if !force && LayoutApplier.matches(profile) {
-        print("\(key) already active: internal (\(profile.internalOrigin.x),\(profile.internalOrigin.y)) — skipping (use --force to re-apply)")
+        let e = profile.effectiveExternalOrigin
+        print("\(key) already active: internal (\(profile.internalOrigin.x),\(profile.internalOrigin.y)) external (\(e.x),\(e.y)) — skipping (use --force to re-apply)")
         break
     }
-    print("Applying \(key): internal (\(profile.internalOrigin.x),\(profile.internalOrigin.y)) ...")
+    do {
+        let e = profile.effectiveExternalOrigin
+        print("Applying \(key): internal (\(profile.internalOrigin.x),\(profile.internalOrigin.y)) external (\(e.x),\(e.y)) ...")
+    }
     if LayoutApplier.apply(profile) {
         print("OK")
     } else {
@@ -85,15 +90,16 @@ case "--remember":
         print("No external display detected.")
         exit(1)
     }
-    guard let origin = LayoutApplier.currentOrigins().internalOrigin else {
-        print("No internal display found.")
+    let origins = LayoutApplier.currentOrigins()
+    guard let origin = origins.internalOrigin, let externalOrigin = origins.external else {
+        print("Need 2 active displays (internal + external).")
         exit(1)
     }
     var setups = ProfileStore.load()
-    setups[signal.key] = DisplayProfile(internalOrigin: origin)
+    setups[signal.key] = DisplayProfile(internalOrigin: origin, externalOrigin: externalOrigin)
     do {
         try ProfileStore.save(setups)
-        print("Remembered \(signal.key): internal (\(Int(origin.x)),\(Int(origin.y)))")
+        print("Remembered \(signal.key): internal (\(Int(origin.x)),\(Int(origin.y))) external (\(Int(externalOrigin.x)),\(Int(externalOrigin.y)))")
     } catch {
         print("Save failed: \(error)")
         exit(1)

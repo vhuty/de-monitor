@@ -1,12 +1,22 @@
 import CoreGraphics
 import Foundation
 
-// Origin (0,0) makes a display the main one.
+// Origin (0,0) is the main display. Both origins are stored so
+// internal-main layouts (laptop as main, external as secondary)
+// round-trip faithfully; legacy entries without externalOrigin
+// mean external-main at (0,0).
 public struct DisplayProfile: Codable, Sendable, Equatable {
     public var internalOrigin: CGPointCodable
+    public var externalOrigin: CGPointCodable?
 
-    public init(internalOrigin: CGPoint) {
+    public init(internalOrigin: CGPoint, externalOrigin: CGPoint? = nil) {
         self.internalOrigin = CGPointCodable(internalOrigin)
+        self.externalOrigin = externalOrigin.map { CGPointCodable($0) }
+    }
+
+    /// Effective external origin (legacy entries predate the field).
+    public var effectiveExternalOrigin: CGPointCodable {
+        externalOrigin ?? CGPointCodable(x: 0, y: 0)
     }
 }
 
